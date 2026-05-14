@@ -1,0 +1,32 @@
+name = "anime-translation"
+main = "worker.js"
+compatibility_date = "2024-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# ── KV Namespace ─────────────────────────────────────────────────────────────
+# After running `wrangler kv namespace create TRANSLATION_CACHE`,
+# paste the returned id below.
+[[kv_namespaces]]
+binding  = "TRANSLATION_CACHE"
+id       = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# Preview KV (for `wrangler dev` local testing)
+# Run: wrangler kv namespace create TRANSLATION_CACHE --preview
+# Then paste the preview_id here:
+preview_id = "REPLACE_WITH_YOUR_PREVIEW_KV_ID"
+
+# ── Environment Variables ─────────────────────────────────────────────────────
+# DO NOT put your API key here — use `wrangler secret put GEMINI_API_KEY`
+# or set it in the Cloudflare dashboard under Workers → Settings → Variables
+
+# ── Routes (optional) ─────────────────────────────────────────────────────────
+# Uncomment to attach to a custom domain:
+# routes = [{ pattern = "anime.yourdomain.com/*", zone_name = "yourdomain.com" }]
+
+# ── Serving static assets (index.html) ────────────────────────────────────────
+[site]
+bucket = "./"          # serves index.html from the same folder
+
+# ── Dev server ────────────────────────────────────────────────────────────────
+[dev]
+port = 8787

@@ -1,0 +1,138 @@
+╔══════════════════════════════════════════════════════════════════╗
+║         ANIME SCHEDULE — CLOUDFLARE WORKER SETUP GUIDE          ║
+╚══════════════════════════════════════════════════════════════════╝
+
+FILES IN THIS FOLDER
+────────────────────
+  index.html       → Your anime schedule frontend
+  worker.js        → Cloudflare Worker (Gemini API proxy + KV cache)
+  wrangler.toml    → Wrangler config
+  SETUP.txt        → This file
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 — GET YOUR GEMINI API KEY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1. Go to https://aistudio.google.com/
+2. Click "Get API key" → "Create API key"
+3. Copy the key (starts with AIza...)
+4. Keep it secret — never put it in code or wrangler.toml
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 2 — INSTALL WRANGLER CLI
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  npm install -g wrangler
+  wrangler login
+  (Opens browser to log into your Cloudflare account)
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 3 — CREATE KV NAMESPACE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Run these commands from inside the anime-cloudflare/ folder:
+
+  wrangler kv namespace create TRANSLATION_CACHE
+  ↳ Copy the "id" from the output
+
+  wrangler kv namespace create TRANSLATION_CACHE --preview
+  ↳ Copy the "id" from the output (this is your preview_id)
+
+Then open wrangler.toml and paste both IDs:
+  id         = "paste-production-id-here"
+  preview_id = "paste-preview-id-here"
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 4 — ADD YOUR GEMINI API KEY AS A SECRET
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  wrangler secret put GEMINI_API_KEY
+  ↳ Paste your AIza... key when prompted
+
+This stores it encrypted — never visible in code or logs.
+
+OR via Cloudflare Dashboard:
+  Workers & Pages → your worker → Settings → Variables → Add variable
+  Name:  GEMINI_API_KEY
+  Value: AIza...
+  ✓ Encrypt
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 5 — TEST LOCALLY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  # Set key temporarily for local dev:
+  $env:GEMINI_API_KEY="AIza..."        (PowerShell)
+  set GEMINI_API_KEY=AIza...           (CMD)
+
+  wrangler dev
+  → Open http://localhost:8787
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 6 — DEPLOY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  wrangler deploy
+  → Your site is live at: https://anime-translation.YOUR-SUBDOMAIN.workers.dev
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ALTERNATIVE — CLOUDFLARE PAGES (if you prefer Pages over Workers)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+If using Cloudflare Pages instead of Workers:
+1. Put worker.js in a folder called /functions/translate.js
+   and change `export default { async fetch(...) }` to:
+   `export async function onRequestPost(context) { ... }`
+2. Push to GitHub → connect to Cloudflare Pages
+3. Add GEMINI_API_KEY + TRANSLATION_CACHE in Pages → Settings → Variables
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+EXAMPLE API REQUEST / RESPONSE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Request:
+  POST /translate
+  Content-Type: application/json
+
+  {
+    "genres":    ["Action", "Comedy", "Romance"],
+    "synopsis":  "A high school student discovers he has hidden powers...",
+    "targetLang": "ar"
+  }
+
+Response:
+  {
+    "ok": true,
+    "genres":   ["أكشن", "كوميدي", "رومانسي"],
+    "synopsis": "يكتشف طالب ثانوي أن لديه قدرات خفية...",
+    "targetLang": "ar"
+  }
+
+Health check:
+  GET /health
+  → { "ok": true, "service": "anime-translation-worker" }
+
+Cache stats:
+  GET /cache-stats
+  → { "totalCachedKeys": 142 }
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+HOW CACHING WORKS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Every translated field is saved in Cloudflare KV permanently
+• Cache key = targetLang + first 120 chars of text
+• On next request with same text → returns instantly, NO Gemini API call
+• Genres and synopsis are cached separately per field
+• Clear cache: Cloudflare Dashboard → KV → your namespace → delete keys
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ERROR HANDLING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Rate limits (429): auto-retries up to 3 times with backoff
+• Missing API key: returns clear error message
+• Empty response from Gemini: falls back to original text
+• Invalid JSON body: returns 400 with error message
+• CORS: fully supported for all origins
